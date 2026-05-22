@@ -1,0 +1,108 @@
+bundle:
+  name: hobbs
+
+# Replace every <TODO_*> placeholder before `databricks bundle deploy -t <target>`.
+# See HANDOFF.md §3 for what each placeholder represents.
+
+sync:
+  include:
+    - .build
+  exclude:
+    - temp_npm
+    - bun.lock
+    - package-lock.json
+    - .vscode
+    - uv.lock
+    - .mcp.json
+    - CLAUDE.md
+
+artifacts:
+  default:
+    build: uv run apx build
+
+resources:
+  apps:
+    hobbs-app:
+      name: "hobbs"
+      description: "hobbs created with apx"
+      source_code_path: ./.build
+      # OBO OAuth scopes the app requests on behalf of each user. Must be set
+      # on the app resource (not in app.yml) — this is what drives the consent
+      # prompt and `effective_user_api_scopes`.
+      # Note: iam.current-user and iam.access-control are granted by default — do
+      # not list them here. Only declare additional scopes on top of the baseline.
+      #
+      # IMPORTANT: see HANDOFF.md §6 ("OBO consent gotcha"). On a *fresh* deploy
+      # in some workspaces, the catalog.* scopes (catalogs/schemas/tables) break
+      # the OBO consent handshake — the app renders "Something went wrong" with
+      # no backend traffic. If you hit that, deploy via the `biappv2` target
+      # below (3-scope variant) and patch via the API.
+      user_api_scopes:
+        - sql                         # SQL warehouses + statement execution
+        - dashboards.genie            # Genie chat
+        - catalog.catalogs            # catalog listing
+        - catalog.schemas             # schema listing
+        - catalog.tables              # table + column listing
+        - serving.serving-endpoints   # model-serving endpoints
+      resources:
+        - name: sql-warehouse
+          description: SQL Warehouse for queries
+          sql_warehouse:
+            id: "<TODO_WAREHOUSE_ID>"
+            permission: CAN_USE
+      permissions:
+        - level: CAN_MANAGE
+          user_name: <TODO_OWNER_EMAIL>
+
+targets:
+  # Local dev / first deploy against your active CLI profile's workspace.
+  dev:
+    mode: development
+    default: true
+
+  # Optional secondary target: deploy from a CI/CD context or a workspace
+  # other than your CLI default. Fill in the host you want to deploy to.
+  demo_generator:
+    mode: development
+    workspace:
+      host: <TODO_WORKSPACE_HOST>
+
+  # Deploys the same bundle as a second app named "bi-app" (the template-style
+  # deployment). Has its own bundle state so it doesn't conflict with the main
+  # "hobbs" app from the dev target.
+  bi-app:
+    mode: development
+    workspace:
+      host: <TODO_WORKSPACE_HOST>
+    resources:
+      apps:
+        hobbs-app:
+          name: "bi-app"
+          description: "Custom BI Solutions — template deployment"
+
+  # Reduced-scope variant of the app. Requests only "sql", "dashboards.genie",
+  # and "serving.serving-endpoints" — confirmed to work end-to-end on fresh
+  # deploys including the Metric View Builder's Model dropdown.
+  #
+  # Deploying with the FULL 6-scope list at the resource level (adding
+  # catalog.catalogs, catalog.schemas, catalog.tables) breaks the OBO consent
+  # flow: the app renders "Something went wrong" with no backend traffic.
+  #
+  # CAVEAT: DAB merges list fields rather than replacing them, so deploying
+  # this target via `databricks bundle deploy -t biappv2` will append these
+  # scopes to the parent list (producing duplicates and including the broken
+  # catalog.* scopes). After each bundle deploy, patch the scopes back via
+  # the API — see HANDOFF.md §6.
+  biappv2:
+    mode: development
+    workspace:
+      host: <TODO_WORKSPACE_HOST>
+    resources:
+      apps:
+        hobbs-app:
+          name: "biappv2"
+          description: "Custom BI Solutions — biappv2 (reduced-scope) deployment"
+          user_api_scopes:
+            - sql
+            - dashboards.genie
+            - serving.serving-endpoints

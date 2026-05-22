@@ -1,0 +1,55 @@
+command: ["uvicorn", "hobbs.backend.app:app", "--workers", "2"]
+
+# NOTE: OBO OAuth scopes are declared on the *app resource* in databricks.yml
+# under resources.apps.hobbs-app.user_api_scopes — not here. `app.yml` only
+# controls command + env.
+
+# ---------------------------------------------------------------------------
+# TEMPLATE CONFIGURATION — edit the values below for your own deployment.
+# Anything with a TEMPLATE_ placeholder won't work until you replace it.
+# See HANDOFF.md for the end-to-end setup runbook and README.md "Template
+# Configuration" for an overview.
+#
+# The backend treats any value starting with `TEMPLATE_` as "unset" — so
+# leaving placeholders in for optional features (Genie, embed dashboard,
+# stored procs) simply hides those pages instead of crashing the app.
+# ---------------------------------------------------------------------------
+env:
+  # SQL Warehouse ID — explicit warehouse for all SQL queries.
+  # When set, avoids auto-discovery which may pick a stopped or wrong warehouse.
+  # Required. Find it in: Workspace → SQL Warehouses → click your warehouse → ID in URL.
+  - name: HOBBS_WAREHOUSE_ID
+    value: "TEMPLATE_WAREHOUSE_ID"
+
+  # Genie space ID — powers the "Genie Chat" page. Create a Genie space in
+  # your workspace, open it, and copy the ID from the URL.
+  # Leave as-is (TEMPLATE_*) to disable Genie Chat.
+  - name: HOBBS_GENIE_SPACE_ID
+    value: "TEMPLATE_GENIE_SPACE_ID"
+
+  # Dashboard ID used by the "Databricks Dashboard" page for embedding.
+  # Create or import any AI/BI dashboard, copy its ID from the URL.
+  # Leave as-is (TEMPLATE_*) to disable the embed page.
+  - name: HOBBS_EMBED_DASHBOARD_ID
+    value: "TEMPLATE_EMBED_DASHBOARD_ID"
+
+  # Fully-qualified table the "Write Back" page reads and writes.
+  # Must be a Delta table you can write to. The table is NOT created for you —
+  # see HANDOFF.md / README.md for the CREATE TABLE statement.
+  # Default points to `main.default.orders_crud` which exists on most workspaces;
+  # change it to a `catalog.schema.table` you actually own and can write to.
+  - name: HOBBS_CRUD_ORDERS_TABLE
+    value: "main.default.orders_crud"
+
+  # Fully-qualified table that stores user-created dashboards from the
+  # "Custom Dashboard Builder" page. Created automatically on first save —
+  # but the schema must already exist and the user must have CREATE TABLE on it.
+  - name: HOBBS_DASHBOARD_BUILDER_TABLE
+    value: "main.default.app_dashboards"
+
+  # OPTIONAL: catalog.schema that contains the three demo stored procedures
+  # (analyze_orders_proc, customer_revenue_proc, supplier_performance_proc).
+  # Leave as-is (TEMPLATE_*) or unset to hide the "Stored Procedure" page entirely.
+  # See HANDOFF.md / README.md for the CREATE FUNCTION statements.
+  - name: HOBBS_STORED_PROCS_SCHEMA
+    value: "TEMPLATE_STORED_PROCS_SCHEMA"
